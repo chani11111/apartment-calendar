@@ -1,8 +1,13 @@
 import { addDays, showDate, todayStr } from './dates';
 import { findOverlap } from './calendar';
 
+// שעות ברירת המחדל (גם ב-schema.sql), ניתנות לשינוי בכל הזמנה
+export const CHECK_IN_TIME = '17:00';
+export const CHECK_OUT_TIME = '11:00';
+
 export const newBooking = (checkIn = todayStr()) => ({
   guest_name: '', guest_phone: '', guest_email: '', check_in: checkIn, check_out: addDays(checkIn, 1),
+  check_in_time: CHECK_IN_TIME, check_out_time: CHECK_OUT_TIME, cleaning_paid: false,
   status: 'scheduled', notes: '',
 });
 

@@ -1,4 +1,4 @@
-import { fmt } from './dates';
+import { fmt, parse } from './dates';
 
 // תאריך עברי מהדפדפן עצמו (לוח עברי מובנה ב-Intl), בלי שירות חיצוני.
 // nu-latn: ספרות רגילות, שאותן ממירים לאותיות בעצמנו.
@@ -46,10 +46,20 @@ export function hebrewYear(year) {
 
 // "כ״ב בחשוון תשפ״ז"
 export const showHebrewDate = (date) => { const h = hebrewDate(date); return `${h.dayText} ב${h.month} ${h.yearText}`; };
+// "כ״ב חשוון" (בלי שנה), לרשימות ולכותרת השבוע
+export const showHebrewShort = (ds) => { const h = hebrewDate(parse(ds)); return `${h.dayText} ${h.month}`; };
 
-// כותרת החודש: "חשוון–כסלו תשפ״ז" (או שתי שנים כשהחודש חוצה את ראש השנה)
-export function hebrewMonthRange(year, month) {
-  const a = hebrewDate(new Date(year, month, 1)), b = hebrewDate(new Date(year, month + 1, 0));
-  if (a.month === b.month) return `${a.month} ${a.yearText}`;
-  return a.year === b.year ? `${a.month}–${b.month} ${b.yearText}` : `${a.month} ${a.yearText} – ${b.month} ${b.yearText}`;
+// החודש העברי של תאריך: { name, days, yearText }, כש-days הם כל ימי החודש כ-YYYY-MM-DD
+export function hebrewMonthOf(ds) {
+  const h = hebrewDate(parse(ds));
+  return { ...hebrewYear(h.year).find((m) => m.name === h.month), yearText: h.yearText };
+}
+
+// היום הראשון בחודש העברי שנמצא n חודשים לפני/אחרי החודש של ds
+export function shiftHebrewMonth(ds, n) {
+  let year = hebrewDate(parse(ds)).year;
+  let i = hebrewYear(year).findIndex((m) => m.days.includes(ds)) + n;
+  while (i < 0) i += hebrewYear(--year).length;
+  while (i >= hebrewYear(year).length) i -= hebrewYear(year++).length;
+  return hebrewYear(year)[i].days[0];
 }

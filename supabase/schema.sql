@@ -18,6 +18,11 @@ alter table public.bookings add column if not exists guest_email text;
 alter table public.bookings add column if not exists confirmation_sent_at timestamptz;
 alter table public.bookings add column if not exists reminder_sent_at timestamptz;
 
+-- שעות כניסה ויציאה (ברירת מחדל 17:00 / 11:00) ותשלום לניקיון (צבע ההזמנה בלוח)
+alter table public.bookings add column if not exists check_in_time time not null default '17:00';
+alter table public.bookings add column if not exists check_out_time time not null default '11:00';
+alter table public.bookings add column if not exists cleaning_paid boolean not null default false;
+
 -- סיום שהות: לכל הזמנה קישור אישי לדף "לפני שיוצאים" (?checkout=<checkout_token>)
 alter table public.bookings add column if not exists checkout_token uuid not null default gen_random_uuid();
 alter table public.bookings add column if not exists checkout_done_at timestamptz;

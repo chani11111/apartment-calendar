@@ -28,7 +28,8 @@ src/
   supabaseClient.js       client or null (demo mode)
   lib/                    pure logic, no React
     dates.js              YYYY-MM-DD string helpers, Hebrew month/day names
-    calendar.js           buildMonthGrid, occupies, dayBookings, findOverlap
+    calendar.js           occupies, dayBookings, weeksOf, weekBars (bar layout), rangeBookings, findOverlap
+    views.js              VIEWS/TABS, viewDays, shiftView, viewTitle (day/week/month navigation)
     booking.js            newBooking defaults, validateBooking
     whatsapp.js           wa.me link + message text
     checkout.js           CHECKLIST items, checkoutLink, ?checkout= token from the URL
@@ -39,7 +40,8 @@ src/
     useAsyncAction.js     busy/error state shared by the modals
   components/
     ui/                   Modal, Field, HebrewDateInput, styles.js (shared button/input classes)
-    calendar/             CalendarHeader, CalendarGrid, DayCell, BookingChip, DepartureTag, MonthAgenda
+    calendar/             CalendarHeader (nav + tabs), MonthView, DayCell, BookingBar, DayList (week/day), PaidLegend
+    stays/                StaysPage ("שהויות" tab: every stay with details)
     booking/              BookingFormModal, BookingViewModal
     checkout/             CheckoutPage (public guest page, no login)
 supabase/schema.sql       bookings table, overlap constraint, RLS policy
@@ -48,9 +50,9 @@ supabase/schema.sql       bookings table, overlap constraint, RLS policy
 ## Domain rules
 
 - Dates are `YYYY-MM-DD` strings everywhere (matches the Postgres `date` column); string comparison is date comparison. Avoid `toISOString()` (UTC shift).
-- A booking occupies nights `check_in <= day < check_out`. The check-out day is **free** for a new check-in and shows a `DepartureTag` instead of a chip.
+- A booking occupies nights `check_in <= day < check_out`. The check-out day is **free** for a new check-in; its bar ends mid-cell.
 - Bookings may not overlap. This is checked in the form (`validateBooking`) and enforced in the DB (`bookings_no_overlap` exclusion constraint; error code `23P01` is mapped to Hebrew in `bookingsApi.js`).
-- Status is hidden from the UI (user asked, 2026-11-17): no badge, legend, form field or quick-update button; all chips use one color (`bg-sage/10 text-sage`). The `status` column stays; new bookings get `scheduled` (`newBooking`) and edits keep the existing value, because the reminder email filters on `scheduled`.
+- Status is hidden from the UI (user asked, 2026-11-17): no badge, legend, form field or quick-update button; bar color comes from `cleaning_paid` instead. The `status` column stays; new bookings get `scheduled` (`newBooking`) and edits keep the existing value, because the reminder email filters on `scheduled`.
 - Name and phone are required (`validateBooking`; phone = 9-12 digits after stripping spaces/dashes/+). Email is optional.
 - Phone numbers are assumed Israeli: leading `0` → `972` for wa.me.
 - Deviations from SPEC.md requested by the user: the name field is a general "שם" (not "שם משפחה"), shown without a "משפחת" prefix. The per-booking door code is removed from the UI, emails and WhatsApp; the `door_code` column stays in the DB with its default `1234`, unused. Do not confuse it with `ARRIVAL_CODE` (see Guest emails).
@@ -59,13 +61,16 @@ supabase/schema.sql       bookings table, overlap constraint, RLS policy
 
 - Warm Minimalist palette from SPEC.md is defined as Tailwind colors in `tailwind.config.js` (`cream`, `line`, `sage`, `ink`, `muted`, `faint`, `clay`). Use these names, not hex values.
 - Borders instead of shadows. Rounded corners: `rounded-2xl` for cards and modals, `rounded-lg` for controls.
-- Multi-day stays are drawn as a continuous bar: one `BookingChip` per day, rounded corners and the family name only at the start of a segment (check-in day or Sunday) and corners at the end (last night or Saturday).
+- Views (user asked, 2026-12-16): tabs יום / שבוע / חודש / שהויות; opens in month. Month = a **Hebrew** month (`hebrewMonthOf`, prev/next via `shiftHebrewMonth`), padded to full Sunday–Saturday weeks; the grid fills the viewport height. Week/day = `DayList`, one full-width row per day (departing / arriving / staying with times; day view adds phone, payment, notes). No list under the grid; all stays live on the שהויות tab.
+- Month bars (`weekBars`): one absolutely positioned `BookingBar` per stay per week row, in half-day units (0–14) so a bar starts mid check-in day and ends mid check-out day with a dark end line (`border-e-[3px]`); a same-day turnover shows the leaving bar in the first half of the cell and the arriving one in the second. Lanes stack bars that would overlap; row height grows with lanes (`BAR_TOP`/`BAR_STEP` in rem). Insets use `insetInlineStart` so RTL works.
+- Bar color = cleaning payment (`cleaning_paid`): `unpaid` red / `paid` green (Tailwind colors in `tailwind.config.js`). Toggle in the form (checkbox) or the view modal button. A ✓ at the bar end = guests confirmed checkout.
+- Times: `check_in_time` / `check_out_time` (Postgres `time`, defaults 17:00 / 11:00 in `schema.sql` and `CHECK_IN_TIME`/`CHECK_OUT_TIME` in `booking.js`); `fromRow` in `bookingsApi.js` trims to `HH:MM`. `listBookings` uses `select('*')` so the app still loads if `schema.sql` has not been re-run yet.
 - Use logical properties (`ps-`, `pe-`, `border-s`, `rounded-s-`, `text-start`) so RTL is handled automatically. In the header, "previous" is `ChevronRight`.
 - The view modal reads the booking from the list by id, so changes show immediately in the open modal.
 - Delete asks for a second click instead of `window.confirm`.
-- Mobile-first: the app is headed for Android. Below Tailwind's `sm` (640px): short day names, departure tag as icon only, a floating "+" button instead of the header button, modals as bottom sheets, taller inputs with `text-base` (prevents focus zoom), and `MonthAgenda` (list of the month's stays) under the grid because names truncate in ~50px cells. Respect `env(safe-area-inset-bottom)` for anything fixed to the bottom.
+- Mobile-first: the app is headed for Android. Below Tailwind's `sm` (640px): short day names, a floating "+" button instead of the header button, modals as bottom sheets, taller inputs with `text-base` (prevents focus zoom). Respect `env(safe-area-inset-bottom)` for anything fixed to the bottom.
 - Font: Heebo from Google Fonts (`index.html`).
-- Hebrew dates (`lib/hebrewDate.js`) come from the browser's built-in `Intl` Hebrew calendar (`he-IL-u-ca-hebrew-nu-latn`) plus a local `gematria()`; no Hebcal API call. Shown in each `DayCell` (day letters; month name on the 1st, `sm` and up), under the month title, and in the view modal. Hebcal is only worth adding if holidays or Shabbat times are wanted.
+- Hebrew dates (`lib/hebrewDate.js`) come from the browser's built-in `Intl` Hebrew calendar (`he-IL-u-ca-hebrew-nu-latn`) plus a local `gematria()`; no Hebcal API call. The Hebrew date is primary everywhere (user asked): big day letters in each `DayCell` with the Gregorian day small, Hebrew titles with the Gregorian range as subtitle, Hebrew first in the view modal and stays page. Hebcal is only worth adding if holidays or Shabbat times are wanted.
 - The booking form picks dates by Hebrew day/month/year (`ui/HebrewDateInput.jsx`), showing the Gregorian date underneath; the stored value is still `YYYY-MM-DD`. Hebrew→Gregorian uses `hebrewYear()`, which scans a Hebrew year's days once and caches it (Intl only converts Gregorian→Hebrew). Adar ↔ Adar I/II is mapped when switching between regular and leap years.
 - Pending (user asked, 2026-11-02): replace guest emails with paid WhatsApp (Meta WhatsApp Cloud API, plain `fetch` from the Edge Function, approved templates for confirmation/reminder) plus a reply bot via webhook. Waiting on: phone number, what the bot should do, whether emails stay as backup.
 - Keep files short and logic single-sourced: shared classes in `ui/styles.js`, rules in `lib/`.
@@ -74,7 +79,7 @@ supabase/schema.sql       bookings table, overlap constraint, RLS policy
 
 - `?checkout=<checkout_token>` makes `main.jsx` render `CheckoutPage` instead of `AuthGate`/`App`: the 7-item "לפני שיוצאים" checklist (`lib/checkout.js`, wording from the user's info site); the button is enabled when all are ticked.
 - DB (`schema.sql`): `checkout_token uuid default gen_random_uuid()` (unique) and `checkout_done_at`. The page has no session, so it uses two `security definer` RPCs granted to anon: `checkout_info(token)` (name, check_out, done_at of that one booking) and `confirm_checkout(token)` (sets `checkout_done_at` once). RLS on the table is unchanged.
-- Calendar: `DepartureTag` turns sage with a check icon when `checkout_done_at` is set; the view modal shows the time, or a link to the page. `useBookings` reloads when the app becomes visible again.
+- Calendar: the bar (and the week/day row) shows a check icon when `checkout_done_at` is set; the view modal shows the time, or a link to the page. `useBookings` reloads when the app becomes visible again.
 - `COLUMNS` in `bookingsApi.js` includes the new columns, so `schema.sql` must be run in Supabase before deploying.
 
 ## Guest SMS (in progress, user asked 2026-11-17)

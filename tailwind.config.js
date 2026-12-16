@@ -1,4 +1,4 @@
-// הפלטה מ-SPEC.md (Warm Minimalist). צבעי הסטטוסים מוגדרים ב-src/lib/status.js
+// הפלטה מ-SPEC.md (Warm Minimalist), ועוד צבעי "שולם לניקיון" לפסי ההזמנות
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
@@ -11,6 +11,8 @@ export default {
         muted: '#6B706C',
         faint: '#B9B5AD',
         clay: { DEFAULT: '#944230', light: '#FBEAE5' },
+        unpaid: { DEFAULT: '#C2492F', light: '#FBE4DE' },
+        paid: { DEFAULT: '#2F7A4D', light: '#E1F0E6' },
       },
       fontFamily: { sans: ['Heebo', 'system-ui', 'sans-serif'] },
     },

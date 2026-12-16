@@ -1,17 +1,27 @@
 import { supabase } from '../supabaseClient';
 import { mockBookings } from './mockData';
+import { CHECK_IN_TIME, CHECK_OUT_TIME } from './booking';
 
 // מצב דמו: אין מפתחות ב-.env, והנתונים חיים רק ב-state של React
 export const isMock = !supabase;
 
 const T = 'bookings';
-// *_sent_at נכתבים רק על ידי פונקציית ההודעות ב-Supabase, ו-checkout_* רק על ידי מסד הנתונים
-// ודף היציאה, ולכן נקראים אבל לא נכתבים
-const COLUMNS = 'id, guest_name, guest_phone, guest_email, check_in, check_out, status, notes, confirmation_sent_at, reminder_sent_at, checkout_token, checkout_done_at';
 
-// רק העמודות שמותר לכתוב (בלי id), ושדות ריקים כ-null
-const toRow = ({ guest_name, guest_phone, guest_email, check_in, check_out, status, notes }) =>
-  ({ guest_name, guest_phone: guest_phone || null, guest_email: guest_email || null, check_in, check_out, status, notes: notes || null });
+// select('*') ולא רשימת עמודות: עמודה שעוד לא נוספה ב-schema.sql לא מפילה את הטעינה.
+// Postgres מחזיר שעה כ-"17:00:00", והטופס עובד עם "17:00".
+const fromRow = (r) => ({
+  ...r,
+  check_in_time: (r.check_in_time ?? CHECK_IN_TIME).slice(0, 5),
+  check_out_time: (r.check_out_time ?? CHECK_OUT_TIME).slice(0, 5),
+  cleaning_paid: !!r.cleaning_paid,
+});
+
+// רק העמודות שמותר לכתוב (בלי id), ושדות ריקים כ-null.
+// *_sent_at נכתבים רק על ידי פונקציית ההודעות, ו-checkout_* רק על ידי מסד הנתונים ודף היציאה.
+const toRow = ({ guest_name, guest_phone, guest_email, check_in, check_out, check_in_time, check_out_time, cleaning_paid, status, notes }) => ({
+  guest_name, guest_phone: guest_phone || null, guest_email: guest_email || null,
+  check_in, check_out, check_in_time, check_out_time, cleaning_paid, status, notes: notes || null,
+});
 
 async function query(request) {
   const { data, error } = await request;
@@ -21,18 +31,18 @@ async function query(request) {
 }
 
 export async function listBookings() {
-  if (isMock) return mockBookings();
-  return query(supabase.from(T).select(COLUMNS).order('check_in'));
+  if (isMock) return mockBookings().map(fromRow);
+  return (await query(supabase.from(T).select('*').order('check_in'))).map(fromRow);
 }
 
 export async function createBooking(b) {
   if (isMock) return { ...b, id: 'local-' + Date.now() };
-  return query(supabase.from(T).insert(toRow(b)).select(COLUMNS).single());
+  return fromRow(await query(supabase.from(T).insert(toRow(b)).select('*').single()));
 }
 
 export async function updateBooking(b) {
   if (isMock) return b;
-  return query(supabase.from(T).update(toRow(b)).eq('id', b.id).select(COLUMNS).single());
+  return fromRow(await query(supabase.from(T).update(toRow(b)).eq('id', b.id).select('*').single()));
 }
 
 export async function deleteBooking(id) {

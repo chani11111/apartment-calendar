@@ -15,24 +15,27 @@ const Row = ({ label, children }) => (
   </div>
 );
 
-const DualDate = ({ ds }) => (
+// תאריך עברי ראשי, לועזי ושעה מתחת
+const DualDate = ({ ds, time }) => (
   <span className="block text-end">
-    {showDate(ds)}
-    <span className="block text-xs font-normal text-muted">{showHebrewDate(parse(ds))}</span>
+    {showHebrewDate(parse(ds))}
+    <span className="block text-xs font-normal text-muted">{showDate(ds)} · {time}</span>
   </span>
 );
 
-export default function BookingViewModal({ booking: b, onClose, onEdit, onDelete }) {
+export default function BookingViewModal({ booking: b, onClose, onEdit, onTogglePaid, onDelete }) {
   const { busy, error, run } = useAsyncAction();
   // מחיקה דורשת לחיצה שנייה לאישור
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const paid = b.cleaning_paid;
 
   return (
     <Modal title={b.guest_name} onClose={onClose}>
       <Row label="טלפון"><span dir="ltr">{b.guest_phone || '—'}</span></Row>
-      <Row label="כניסה"><DualDate ds={b.check_in} /></Row>
-      <Row label="יציאה"><DualDate ds={b.check_out} /></Row>
+      <Row label="כניסה"><DualDate ds={b.check_in} time={b.check_in_time} /></Row>
+      <Row label="יציאה"><DualDate ds={b.check_out} time={b.check_out_time} /></Row>
       <Row label="אימייל"><span dir="ltr">{b.guest_email || '—'}</span></Row>
+      <Row label="ניקיון"><span className={paid ? 'text-paid' : 'text-unpaid'}>{paid ? '✓ שולם' : 'לא שולם'}</span></Row>
       <Row label="אישור יציאה">
         {b.checkout_done_at
           ? <span className="text-sage">✓ אושר ב-{new Date(b.checkout_done_at).toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' })}</span>
@@ -42,7 +45,13 @@ export default function BookingViewModal({ booking: b, onClose, onEdit, onDelete
       {error && <p className="mb-3 text-sm text-clay">{error}</p>}
 
       <div className="flex flex-wrap gap-2">
-        <a className={`${primaryBtn} w-full`} href={whatsappLink(b)} target="_blank" rel="noreferrer">
+        <button
+          type="button" disabled={busy} onClick={() => run(onTogglePaid)}
+          className={paid ? `${ghostBtn} w-full` : `${primaryBtn} w-full bg-paid hover:bg-paid/90`}
+        >
+          {paid ? 'ביטול סימון "שולם לניקיון"' : 'סימון: שולם לניקיון'}
+        </button>
+        <a className={`${ghostBtn} w-full`} href={whatsappLink(b)} target="_blank" rel="noreferrer">
           <MessageCircle size={18} /> שליחת פרטי הגעה בוואטסאפ
         </a>
         <button type="button" className={ghostBtn} onClick={onEdit}><Pencil size={16} /> עריכה</button>
