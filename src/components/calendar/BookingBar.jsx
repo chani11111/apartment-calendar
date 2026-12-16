@@ -7,14 +7,15 @@ export const BAR_STEP = 1.75; // גובה פס + רווח
 // פס שהות אחד בשבוע. מתחיל באמצע יום הכניסה ונגמר באמצע יום היציאה בקו מודגש.
 // אדום = לא שולם לניקיון, ירוק = שולם. ✓ בסוף = האורחים אישרו יציאה.
 export default function BookingBar({ bar: { b, start, end, lane, fromPrev, toNext }, onOpen }) {
-  const color = b.cleaning_paid ? 'bg-paid' : 'bg-unpaid';
+  // רקע בהיר וטקסט בצבע מלא (כמו בתצוגת שבוע); קו היציאה בצבע המלא
+  const color = b.cleaning_paid ? 'bg-paid-light text-paid border-paid' : 'bg-unpaid-light text-unpaid border-unpaid';
   return (
     <button
       type="button"
       title={b.guest_name}
       onClick={() => onOpen(b)}
-      className={`absolute z-10 flex h-6 items-center gap-1 overflow-hidden px-1.5 text-xs font-medium text-white ${color}
-        ${fromPrev ? '' : 'rounded-s-md'} ${toNext ? '' : 'rounded-e-sm border-e-[3px] border-ink/70'}`}
+      className={`absolute z-10 flex h-6 items-center gap-1 overflow-hidden px-1.5 text-xs font-semibold ${color}
+        ${fromPrev ? '' : 'rounded-s-md'} ${toNext ? '' : 'rounded-e-sm border-e-[3px]'}`}
       style={{
         top: `${BAR_TOP + lane * BAR_STEP}rem`,
         insetInlineStart: `calc(${(start / 14) * 100}% + 1px)`,
