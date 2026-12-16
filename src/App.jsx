@@ -50,8 +50,9 @@ export default function App() {
       {isMock && <p className="mb-3 text-xs text-muted">מצב דמו: הנתונים נשמרים בזיכרון בלבד. לחיבור ל-Supabase יש להגדיר מפתחות בקובץ .env</p>}
 
       {stays ? <StaysPage bookings={bookings} onOpen={openView} /> : (
-        // החלקה באצבע ימינה/שמאלה עוברת לחודש/שבוע/יום הבא או הקודם
-        <div {...swipe}>
+        // החלקה באצבע ימינה/שמאלה עוברת לחודש/שבוע/יום הבא או הקודם.
+        // האזור ממלא את גובה המסך, כדי שאפשר יהיה להחליק גם מתחת לתוכן קצר (תצוגת יום).
+        <div {...swipe} className="min-h-[calc(100dvh-11.5rem)] sm:min-h-[calc(100dvh-12rem)]">
           {view === 'month'
             ? <MonthView days={days} bookings={bookings} onAddDay={addOn} onOpen={openView} />
             : <DayList days={days} bookings={bookings} detailed={view === 'day'} onAddDay={addOn} onOpen={openView} />}
