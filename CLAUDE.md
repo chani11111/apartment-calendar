@@ -38,6 +38,7 @@ src/
   hooks/
     useBookings.js        bookings state + save/remove (errors are thrown to the caller)
     useAsyncAction.js     busy/error state shared by the modals
+    useSwipe.js           horizontal finger swipe → prev/next (day/week/month views)
   components/
     ui/                   Modal, Field, HebrewDateInput, styles.js (shared button/input classes)
     calendar/             CalendarHeader (nav + tabs), MonthView, DayCell, BookingBar, DayList (week/day), PaidLegend
@@ -62,6 +63,7 @@ supabase/schema.sql       bookings table, overlap constraint, RLS policy
 - Warm Minimalist palette from SPEC.md is defined as Tailwind colors in `tailwind.config.js` (`cream`, `line`, `sage`, `ink`, `muted`, `faint`, `clay`). Use these names, not hex values.
 - Borders instead of shadows. Rounded corners: `rounded-2xl` for cards and modals, `rounded-lg` for controls.
 - Views (user asked, 2026-12-16): tabs יום / שבוע / חודש / שהויות; opens in month. Month = a **Hebrew** month (`hebrewMonthOf`, prev/next via `shiftHebrewMonth`), padded to full Sunday–Saturday weeks; the grid fills the viewport height. Week/day = `DayList`, one full-width row per day (departing / arriving / staying with times; day view adds phone, payment, notes). No list under the grid; all stays live on the שהויות tab.
+- Swipe (user asked): on day/week/month a horizontal swipe (≥60px, mostly horizontal) moves prev/next. Direction follows the RTL arrows: finger moving right = next, left = previous.
 - Month bars (`weekBars`): one absolutely positioned `BookingBar` per stay per week row, in half-day units (0–14) so a bar starts mid check-in day and ends mid check-out day with a thick end line (`border-e-[6px]`, full shade); a same-day turnover shows the leaving bar in the first half of the cell and the arriving one in the second. The full name matters to the user: bars are `h-10` and the name wraps to two lines (`line-clamp-2`, `overflow-wrap:anywhere`) instead of truncating; the checkout ✓ sits on the bar's corner so it takes no text space. Lanes stack bars that would overlap; row height grows with lanes (`BAR_TOP`/`BAR_STEP` in rem). Insets use `insetInlineStart` so RTL works.
 - Bar color = cleaning payment (`cleaning_paid`): `unpaid` red / `paid` green (Tailwind colors in `tailwind.config.js`). Bars use the light shade as background with the full shade for text and the end line (user found solid fills too dark), same as the week/day rows. Toggle in the form (checkbox) or the view modal button. A ✓ at the bar end = guests confirmed checkout.
 - Times: `check_in_time` / `check_out_time` (Postgres `time`, defaults 17:00 / 11:00 in `schema.sql` and `CHECK_IN_TIME`/`CHECK_OUT_TIME` in `booking.js`); `fromRow` in `bookingsApi.js` trims to `HH:MM`. `listBookings` uses `select('*')` so the app still loads if `schema.sql` has not been re-run yet.

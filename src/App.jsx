@@ -7,6 +7,7 @@ import PaidLegend from './components/calendar/PaidLegend';
 import BookingFormModal from './components/booking/BookingFormModal';
 import BookingViewModal from './components/booking/BookingViewModal';
 import { useBookings } from './hooks/useBookings';
+import { useSwipe } from './hooks/useSwipe';
 import { isMock } from './lib/bookingsApi';
 import { supabase } from './supabaseClient';
 import { newBooking } from './lib/booking';
@@ -29,6 +30,9 @@ export default function App() {
   const addOn = (ds) => openForm(newBooking(ds));
   // ההזמנה המוצגת נקראת מהרשימה, כדי ששינויים יתעדכנו במודאל הפתוח
   const viewing = modal?.type === 'view' && bookings.find((b) => b.id === modal.id);
+  const prev = () => setFocus(shiftView(view, focus, -1));
+  const next = () => setFocus(shiftView(view, focus, 1));
+  const swipe = useSwipe(prev, next);
 
   return (
     // pb-24 בפלאפון: מקום לכפתור ההוספה הצף
@@ -39,16 +43,20 @@ export default function App() {
           ? { title: 'כל השהויות', subtitle: 'לחיצה על שהות פותחת אותה' }
           : {
             ...viewTitle(view, focus),
-            onPrev: () => setFocus(shiftView(view, focus, -1)), onNext: () => setFocus(shiftView(view, focus, 1)),
-            onToday: () => setFocus(todayStr()),
+            onPrev: prev, onNext: next, onToday: () => setFocus(todayStr()),
           })}
       />
       {loadError && <p className="mb-3 rounded-lg bg-clay-light px-3 py-2 text-sm text-clay">{loadError}</p>}
       {isMock && <p className="mb-3 text-xs text-muted">מצב דמו: הנתונים נשמרים בזיכרון בלבד. לחיבור ל-Supabase יש להגדיר מפתחות בקובץ .env</p>}
 
-      {stays ? <StaysPage bookings={bookings} onOpen={openView} />
-        : view === 'month' ? <MonthView days={days} bookings={bookings} onAddDay={addOn} onOpen={openView} />
-        : <DayList days={days} bookings={bookings} detailed={view === 'day'} onAddDay={addOn} onOpen={openView} />}
+      {stays ? <StaysPage bookings={bookings} onOpen={openView} /> : (
+        // החלקה באצבע ימינה/שמאלה עוברת לחודש/שבוע/יום הבא או הקודם
+        <div {...swipe}>
+          {view === 'month'
+            ? <MonthView days={days} bookings={bookings} onAddDay={addOn} onOpen={openView} />
+            : <DayList days={days} bookings={bookings} detailed={view === 'day'} onAddDay={addOn} onOpen={openView} />}
+        </div>
+      )}
       {!stays && <PaidLegend />}
 
       {!isMock && (
